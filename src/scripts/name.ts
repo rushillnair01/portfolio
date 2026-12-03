@@ -56,8 +56,18 @@ export async function startName(h1: HTMLElement) {
   const lctx = letters.getContext('2d')!;
 
   await document.fonts.ready;
-  let fs = 0, font = '', masked = true;
-  let boxes: { ch: string; x: number; y: number; cx: number; cy: number; s: number; col: number }[] = [];
+  // make sure the heavy cut is loaded for the canvas too (the name may still be hidden behind the intro)
+  try { await document.fonts.load(`800 100px ${getComputedStyle(h1).fontFamily}`); } catch { /* fall back to whatever is there */ }
+  let fs = 0, masked = true;
+  let boxes: { ch: string; x: number; y: number; sx: number; cx: number; cy: number; s: number; col: number }[] = [];
+  // the page sets the name at width 125%; canvases do not all honour font-stretch (Safari), so set what they can
+  // and then stretch each letter to the page's own advance, measured from the page itself
+  const setFont = (c: CanvasRenderingContext2D) => {
+    const family = getComputedStyle(h1).fontFamily;
+    c.font = `800 expanded ${fs}px ${family}`;
+    if (!c.font.includes(`${Math.round(fs)}px`) && !c.font.includes(`${fs}px`)) c.font = `800 ${fs}px ${family}`;
+    if ('fontStretch' in c) (c as CanvasRenderingContext2D & { fontStretch: string }).fontStretch = 'expanded';
+  };
   const layout = () => {
     fs = parseFloat(getComputedStyle(h1).fontSize);
     const bleed = Math.round(fs * 0.25);
@@ -70,17 +80,17 @@ export async function startName(h1: HTMLElement) {
     const first = spans[0], last = spans[spans.length - 1];
     const left = first.offsetLeft, right = last.offsetLeft + last.offsetWidth;
     const baseline = first.offsetTop + (first.offsetHeight - (ASC + DESC) * fs) / 2 + ASC * fs + bleed;
-    font = `800 expanded ${fs}px ${getComputedStyle(h1).fontFamily}`;
-    lctx.font = font;
+    setFont(lctx);
     // each letter gets a square map, centred on the letter and big enough to cover it
     boxes = glyphSpans.map((sp) => {
       const w = sp.offsetWidth + 0.045 * fs;
       const s = Math.max(w * 1.1, fs * 0.86);
-      return { ch: sp.textContent!, x: sp.offsetLeft, y: baseline, cx: sp.offsetLeft + w / 2, cy: baseline - 0.36 * fs, s, col: (sp.offsetLeft - left) / Math.max(1, right - left) };
+      const got = lctx.measureText(sp.textContent!).width;
+      const sx = got > 0 ? clamp(w / got, 0.7, 1.6) : 1;
+      return { ch: sp.textContent!, x: sp.offsetLeft, y: baseline, sx, cx: sp.offsetLeft + w / 2, cy: baseline - 0.36 * fs, s, col: (sp.offsetLeft - left) / Math.max(1, right - left) };
     });
-    // check the canvas sets the type at the page's width (font-stretch in canvas is not universal)
-    const want = first.offsetWidth + 0.045 * fs, got = lctx.measureText(first.textContent!).width;
-    masked = Math.abs(got / want - 1) < 0.03;
+    // only while the name is laid out (it is hidden during the intro; the observer lays it out again when it shows)
+    masked = W > 0 && first.offsetWidth > 0;
     h1.classList.toggle('dino-mask', masked);
     // each page letter fades out as the sweep reaches it, handing over to the canvas
     glyphSpans.forEach((sp, i) => sp.style.setProperty('--fade', `${(DELAY + boxes[i].col * SWEEP + 0.15).toFixed(2)}s`));
@@ -124,8 +134,13 @@ export async function startName(h1: HTMLElement) {
     // the letters, each cut out of its own live attention map
     lctx.save(); lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.clearRect(0, 0, W, H); lctx.restore();
     lctx.globalCompositeOperation = 'source-over';
-    lctx.fillStyle = '#fff'; lctx.font = font; lctx.textBaseline = 'alphabetic';
-    for (const b of boxes) lctx.fillText(b.ch, b.x, b.y);
+    lctx.fillStyle = '#fff'; setFont(lctx); lctx.textBaseline = 'alphabetic';
+    const glyph = (b: (typeof boxes)[number], stroke: boolean) => {
+      lctx.save(); lctx.translate(b.x, b.y); lctx.scale(b.sx, 1);
+      if (stroke) lctx.strokeText(b.ch, 0, 0); else lctx.fillText(b.ch, 0, 0);
+      lctx.restore();
+    };
+    for (const b of boxes) glyph(b, false);
     lctx.globalCompositeOperation = 'source-atop';   // paint only inside the letters, keep what is already there
     lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
     tiles.forEach((tile, i) => {
@@ -160,7 +175,7 @@ export async function startName(h1: HTMLElement) {
     // a fine cobalt rim, on the inside of the outline only, keeps every letter legible where its map runs dark
     lctx.lineWidth = Math.max(1.5, fs * 0.016);
     lctx.strokeStyle = `rgba(${deep.join(',')},0.95)`;
-    for (const b of boxes) lctx.strokeText(b.ch, b.x, b.y);
+    for (const b of boxes) glyph(b, true);
     lctx.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(letters, 0, 0); ctx.restore();
   };

@@ -117,10 +117,10 @@ const letters = [...profile.name].map((ch, i) => ({ ch: ch === ' ' ? ' ' : ch, 
   :global(.hero-intro) .hello, :global(.hero-intro) .name, :global(.hero-intro) .hero-text { display: none; }
   :global(.hero-intro) .hero { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; min-height: calc(100svh - 58px); padding-top: 40px; }
   :global(.hero-intro) .hero-stage { max-width: min(700px, calc(100svh - 190px)); margin-left: 0; }
-  /* on phones the intro portrait runs past the edges, so the photo itself fills the width */
+  /* on phones the intro uses the full screen width, edge to edge, and nothing past it */
   @media (max-width: 860px) {
     :global(.hero-intro) .hero { overflow: hidden; padding-top: 0; }
-    :global(.hero-intro) .hero-stage { width: 128vw; max-width: none; justify-self: center; }
+    :global(.hero-intro) .hero-stage { width: 100vw; max-width: none; justify-self: center; }
   }
   .hero-text { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding-block: clamp(24px, 4vw, 56px); }
   .tagline { font-weight: 500; font-size: clamp(20px, 2vw, 29px); line-height: 1.25; letter-spacing: -.015em; max-width: 34ch; }
