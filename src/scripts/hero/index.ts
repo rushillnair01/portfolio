@@ -397,11 +397,56 @@ export async function startHero(root: HTMLElement) {
     for (let j = 0; j < P; j++) { let s = 0; for (let k = 0; k < D; k++) s += qf[k] * feat[j * D + k]; simMap[j] = s / (qn * norms[j]); }
   };
 
+  // On phones: no target or lines, just the model's own attention breathing over the photo in the page background's
+  // own colours (the four glows drifting behind everything: cobalt, violet, teal, ember), drifting slowly from one
+  // head of the last layer to the next.
+  const phone = matchMedia('(max-width: 860px)');
+  const glows = [
+    { c: [39, 71, 214], s: 1, w: [0.11, 0.07], p: [0, 1.3] },
+    { c: [122, 63, 176], s: 0.9, w: [0.08, 0.1], p: [2.1, 0.4] },
+    { c: [31, 143, 134], s: 0.75, w: [0.06, 0.09], p: [4.2, 2.6] },
+    { c: [217, 119, 74], s: 0.6, w: [0.09, 0.05], p: [1.1, 3.9] },
+  ];
+  const bgRgb255 = bg.map((c) => c * 255), glowAt = new Float32Array(P * 3);
+  const breathe = (now: number) => {
+    const time = reduced ? 0 : now / 1000;
+    const u = time / 3.5, k = Math.floor(u), w = ease(clamp((u - k) * 1.6 - 0.3));
+    const A = heads.subarray((k % H) * P, ((k % H) + 1) * P), B = heads.subarray(((k + 1) % H) * P, (((k + 1) % H) + 1) * P);
+    let lo = Infinity, hi = -Infinity;
+    for (let j = 0; j < P; j++) { const v = 0.5 * last[j] + 0.5 * (A[j] + (B[j] - A[j]) * w); simMap[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const span = Math.max(1, hi - lo), pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+    const centres = glows.map((g) => [0.5 + 0.42 * Math.sin(time * g.w[0] * 2.4 + g.p[0]), 0.5 + 0.42 * Math.cos(time * g.w[1] * 2.4 + g.p[1])]);
+    for (let j = 0; j < P; j++) {
+      const x = ((j % N) + 0.5) / N, y = (Math.floor(j / N) + 0.5) / N;
+      let r = 0, gg = 0, bb = 0, ws = 0;
+      glows.forEach((g, k) => { const dx = x - centres[k][0], dy = y - centres[k][1], w = g.s * Math.exp(-(dx * dx + dy * dy) / 0.09) + 0.02; r += g.c[0] * w; gg += g.c[1] * w; bb += g.c[2] * w; ws += w; });
+      glowAt[j * 3] = r / ws; glowAt[j * 3 + 1] = gg / ws; glowAt[j * 3 + 2] = bb / ws;
+    }
+    const on = reduced ? 1 : ease(clamp((now - gazeT0) / 1400));
+    for (let j = 0; j < P; j++) {
+      const target = (simMap[j] - lo) / span;
+      heat[j] += (target - heat[j]) * (on < 1 ? 1 : 0.12);
+      // the whole photo takes a dark veil; where the model looks hardest the background's glows come through, and breathe
+      const t = Math.pow(clamp(heat[j]), 0.6) * (0.8 + 0.2 * pulse), lift = 1 + 0.35 * t;
+      const c = [0, 1, 2].map((q) => Math.min(255, bgRgb255[q] + (glowAt[j * 3 + q] * lift - bgRgb255[q]) * t));
+      heatImg.data[j * 4] = c[0]; heatImg.data[j * 4 + 1] = c[1]; heatImg.data[j * 4 + 2] = c[2];
+      heatImg.data[j * 4 + 3] = 255 * (0.3 + 0.6 * t) * (0.7 + 0.3 * pulse) * on;
+    }
+    hctx.putImageData(heatImg, 0, 0);
+    const dpr = overlay!.width / Math.max(1, cssW), q = stageRect();
+    octx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx!.clearRect(0, 0, cssW, cssH);
+    if (!Number.isFinite(q.x0 + q.y0 + q.w + q.h)) return;
+    octx!.imageSmoothingEnabled = true; octx!.imageSmoothingQuality = 'high';
+    octx!.drawImage(heatCv, q.x0, q.y0, q.w, q.h);
+  };
+
   const gaze = (now: number) => {
     gazeRaf = 0;
     if (!settled || !octx || !overlay) return;
     const time = now / 1000;
     gazeOn = Math.min(1, gazeOn + 0.02);
+    if (phone.matches) { breathe(now); if (visible && !reduced) gazeRaf = requestAnimationFrame(gaze); return; }
     if (pointer) { gq.u += (pointer.u - gq.u) * 0.25; gq.v += (pointer.v - gq.v) * 0.25; }
     else {
       const e = now - legStart;

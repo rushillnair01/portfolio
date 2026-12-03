@@ -37,6 +37,14 @@ export async function startName(h1: HTMLElement) {
   const css = getComputedStyle(document.documentElement);
   const deep = hex(css.getPropertyValue('--accent-deep') || '#2747d6');
   const ramp = attentionRamp();
+  // the attention maps further down the page run background -> cobalt -> bone; phones letter the name in that ramp
+  const phone = matchMedia('(max-width: 860px)');
+  const pBg = hex(css.getPropertyValue('--bg') || '#0f0f13'), pAcc = hex(css.getPropertyValue('--accent') || '#7b93ff'), pInk = hex(css.getPropertyValue('--ink') || '#ece8df');
+  const mapColour = (v: number) => {
+    const t = Math.pow(clamp(v), 1.15);
+    const c = t < 0.6 ? pBg.map((b, i) => b + (pAcc[i] - b) * (t / 0.6)) : pAcc.map((a, i) => a + (pInk[i] - a) * ((t - 0.6) / 0.4));
+    return `rgb(${c.map(Math.round).join(',')})`;
+  };
 
   // one small canvas per letter, one pixel per patch
   const glyphSpans = spans.filter((sp) => sp.textContent!.trim());
@@ -140,6 +148,22 @@ export async function startName(h1: HTMLElement) {
       if (stroke) lctx.strokeText(b.ch, 0, 0); else lctx.fillText(b.ch, 0, 0);
       lctx.restore();
     };
+    if (phone.matches) {
+      // on phones: one slow, breathing gradient in the colours of the maps below, cut out of the letters
+      boxes.forEach((b) => { lctx.globalAlpha = smooth((T - b.col * SWEEP) / 0.5); glyph(b, false); });
+      lctx.globalAlpha = 1;
+      lctx.globalCompositeOperation = 'source-atop';
+      const cw = cv.clientWidth, ch = cv.clientHeight;
+      const time = reduced ? 0 : now / 1000, amp = 0.78 + 0.22 * Math.sin(time * 1.7);
+      const g = lctx.createLinearGradient(0, ch * 0.1, cw, ch * 0.9);
+      for (let s = 0; s <= 12; s++) {
+        const x = s / 12;
+        const wave = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x * 1.15 - time * 0.11));
+        g.addColorStop(x, mapColour(0.36 + 0.64 * wave * amp));
+      }
+      lctx.fillStyle = g;
+      lctx.fillRect(0, 0, cw, ch);
+    } else {
     for (const b of boxes) glyph(b, false);
     lctx.globalCompositeOperation = 'source-atop';   // paint only inside the letters, keep what is already there
     lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
@@ -172,6 +196,7 @@ export async function startName(h1: HTMLElement) {
       lctx.drawImage(tile.c, b.cx - b.s / 2, b.cy - b.s / 2, b.s, b.s);
       lctx.restore();
     });
+    }
     // a fine cobalt rim, on the inside of the outline only, keeps every letter legible where its map runs dark
     lctx.lineWidth = Math.max(1.5, fs * 0.016);
     lctx.strokeStyle = `rgba(${deep.join(',')},0.95)`;
