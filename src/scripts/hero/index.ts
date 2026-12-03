@@ -1,5 +1,5 @@
 import { VERT, FRAG, LINE_VERT, LINE_FRAG } from './shaders';
-import { attentionRamp } from '../palette';
+import { glowCentres, glowColour } from '../palette';
 import { createIntro } from './intro';
 
 type Box = { label: string; score: number | null; box: [number, number, number, number] };
@@ -355,7 +355,6 @@ export async function startHero(root: HTMLElement) {
   const heatCv = document.createElement('canvas'); heatCv.width = N; heatCv.height = N;
   const hctx = heatCv.getContext('2d')!;
   const heatImg = hctx.createImageData(N, N);
-  const ramp = attentionRamp();
   const inkRgb = ink.map((c) => c * 255), bgRgb = bg.map((c) => c * 255);
   const salience = Float32Array.from(last, (v, i) => {
     const r = Math.floor(i / N), c = i % N;
@@ -397,48 +396,17 @@ export async function startHero(root: HTMLElement) {
     for (let j = 0; j < P; j++) { let s = 0; for (let k = 0; k < D; k++) s += qf[k] * feat[j * D + k]; simMap[j] = s / (qn * norms[j]); }
   };
 
-  // On phones: no target or lines, just the model's own attention breathing over the photo in the page background's
-  // own colours (the four glows drifting behind everything: cobalt, violet, teal, ember), drifting slowly from one
-  // head of the last layer to the next.
-  const phone = matchMedia('(max-width: 860px)');
-  const glows = [
-    { c: [39, 71, 214], s: 1, w: [0.11, 0.07], p: [0, 1.3] },
-    { c: [122, 63, 176], s: 0.9, w: [0.08, 0.1], p: [2.1, 0.4] },
-    { c: [31, 143, 134], s: 0.75, w: [0.06, 0.09], p: [4.2, 2.6] },
-    { c: [217, 119, 74], s: 0.6, w: [0.09, 0.05], p: [1.1, 3.9] },
-  ];
-  const bgRgb255 = bg.map((c) => c * 255), glowAt = new Float32Array(P * 3);
-  const breathe = (now: number) => {
-    const time = reduced ? 0 : now / 1000;
-    const u = time / 3.5, k = Math.floor(u), w = ease(clamp((u - k) * 1.6 - 0.3));
-    const A = heads.subarray((k % H) * P, ((k % H) + 1) * P), B = heads.subarray(((k + 1) % H) * P, (((k + 1) % H) + 1) * P);
-    let lo = Infinity, hi = -Infinity;
-    for (let j = 0; j < P; j++) { const v = 0.5 * last[j] + 0.5 * (A[j] + (B[j] - A[j]) * w); simMap[j] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
-    const span = Math.max(1, hi - lo), pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
-    const centres = glows.map((g) => [0.5 + 0.42 * Math.sin(time * g.w[0] * 2.4 + g.p[0]), 0.5 + 0.42 * Math.cos(time * g.w[1] * 2.4 + g.p[1])]);
-    for (let j = 0; j < P; j++) {
-      const x = ((j % N) + 0.5) / N, y = (Math.floor(j / N) + 0.5) / N;
-      let r = 0, gg = 0, bb = 0, ws = 0;
-      glows.forEach((g, k) => { const dx = x - centres[k][0], dy = y - centres[k][1], w = g.s * Math.exp(-(dx * dx + dy * dy) / 0.09) + 0.02; r += g.c[0] * w; gg += g.c[1] * w; bb += g.c[2] * w; ws += w; });
-      glowAt[j * 3] = r / ws; glowAt[j * 3 + 1] = gg / ws; glowAt[j * 3 + 2] = bb / ws;
-    }
-    const on = reduced ? 1 : ease(clamp((now - gazeT0) / 1400));
-    for (let j = 0; j < P; j++) {
-      const target = (simMap[j] - lo) / span;
-      heat[j] += (target - heat[j]) * (on < 1 ? 1 : 0.12);
-      // the whole photo takes a dark veil; where the model looks hardest the background's glows come through, and breathe
-      const t = Math.pow(clamp(heat[j]), 0.6) * (0.8 + 0.2 * pulse), lift = 1 + 0.35 * t;
-      const c = [0, 1, 2].map((q) => Math.min(255, bgRgb255[q] + (glowAt[j * 3 + q] * lift - bgRgb255[q]) * t));
-      heatImg.data[j * 4] = c[0]; heatImg.data[j * 4 + 1] = c[1]; heatImg.data[j * 4 + 2] = c[2];
-      heatImg.data[j * 4 + 3] = 255 * (0.3 + 0.6 * t) * (0.7 + 0.3 * pulse) * on;
-    }
-    hctx.putImageData(heatImg, 0, 0);
-    const dpr = overlay!.width / Math.max(1, cssW), q = stageRect();
-    octx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    octx!.clearRect(0, 0, cssW, cssH);
-    if (!Number.isFinite(q.x0 + q.y0 + q.w + q.h)) return;
-    octx!.imageSmoothingEnabled = true; octx!.imageSmoothingQuality = 'high';
-    octx!.drawImage(heatCv, q.x0, q.y0, q.w, q.h);
+  // The heat takes the page background's own colours: its four glows (cobalt, violet, teal, ember) drift slowly
+  // across the photo the way they drift behind the page, so each lit region carries whichever glow is passing.
+  const glowAt = new Float32Array(P * 3);
+  const glowField = (time: number) => {
+    const centres = glowCentres(time);
+    for (let j = 0; j < P; j++) glowColour(((j % N) + 0.5) / N, (Math.floor(j / N) + 0.5) / N, centres, glowAt, j * 3);
+  };
+  // a lit patch: its passing glow, brighter with similarity, warming to bone only at the very strongest matches
+  const glowRgb = (j: number, h: number) => {
+    const lift = 0.95 + 0.5 * h, peak = 0.28 * clamp((h - 0.85) / 0.15);
+    return [0, 1, 2].map((q) => { const g = Math.min(255, glowAt[j * 3 + q] * lift); return Math.round(g + (inkRgb[q] - g) * peak); });
   };
 
   const gaze = (now: number) => {
@@ -446,7 +414,6 @@ export async function startHero(root: HTMLElement) {
     if (!settled || !octx || !overlay) return;
     const time = now / 1000;
     gazeOn = Math.min(1, gazeOn + 0.02);
-    if (phone.matches) { breathe(now); if (visible && !reduced) gazeRaf = requestAnimationFrame(gaze); return; }
     if (pointer) { gq.u += (pointer.u - gq.u) * 0.25; gq.v += (pointer.v - gq.v) * 0.25; }
     else {
       const e = now - legStart;
@@ -460,6 +427,7 @@ export async function startHero(root: HTMLElement) {
       gq.v = from.v + (to.v - from.v) * m + drift * Math.cos(time * 1.9);
     }
     similarity(gq.u, gq.v);
+    glowField(time);
 
     // heat follows the similarity map with a little lag, so it flows rather than flickers
     let best: number[] = [], top = 0.3;
@@ -472,11 +440,11 @@ export async function startHero(root: HTMLElement) {
     for (let j = 0; j < P; j++) {
       const target = clamp((simMap[j] - 0.12) / (top - 0.12)) ** 1.3;
       heat[j] += (target - heat[j]) * 0.16;
-      // unlike patches sink into a dark veil; like ones glow through the page's ramp, cobalt -> violet -> ember -> bone
+      // unlike patches sink into a dark veil; like ones glow in the background's colours
       const t = heat[j], h = clamp((t - 0.3) / 0.7);
       if (t < 0.3) { heatImg.data[j * 4] = bgRgb[0]; heatImg.data[j * 4 + 1] = bgRgb[1]; heatImg.data[j * 4 + 2] = bgRgb[2]; }
-      else { const k = Math.round((0.3 + 0.7 * h) * 255) * 4; heatImg.data[j * 4] = ramp[k]; heatImg.data[j * 4 + 1] = ramp[k + 1]; heatImg.data[j * 4 + 2] = ramp[k + 2]; }
-      heatImg.data[j * 4 + 3] = 255 * (t < 0.3 ? 0.55 * (1 - t / 0.3) : 0.82 * h ** 0.55) * gazeOn;
+      else { const c = glowRgb(j, h); heatImg.data[j * 4] = c[0]; heatImg.data[j * 4 + 1] = c[1]; heatImg.data[j * 4 + 2] = c[2]; }
+      heatImg.data[j * 4 + 3] = 255 * (t < 0.3 ? 0.55 * (1 - t / 0.3) : 0.9 * h ** 0.5) * gazeOn;
       const dx = (j % N) - (qi % N), dy = Math.floor(j / N) - Math.floor(qi / N);
       if (dx * dx + dy * dy > 16) best.push(j);
     }
@@ -495,10 +463,11 @@ export async function startHero(root: HTMLElement) {
     best.forEach((j, n) => {
       const x = q.x0 + ((j % N) + 0.5) * cell, y = q.y0 + (Math.floor(j / N) + 0.5) * cell;
       const a = gazeOn * clamp((simMap[j] - 0.45) / 0.4) * (0.55 + 0.2 * Math.sin(time * 3 + n));
+      const end = glowRgb(j, 1).join(',');
       const grad = octx.createLinearGradient(qx, qy, x, y);
-      grad.addColorStop(0, `rgba(${inkRgb.join(',')},0)`); grad.addColorStop(1, `rgba(${inkRgb.join(',')},${a})`);
+      grad.addColorStop(0, `rgba(${inkRgb.join(',')},0)`); grad.addColorStop(1, `rgba(${end},${a})`);
       octx.strokeStyle = grad; octx.lineWidth = 1; octx.beginPath(); octx.moveTo(qx, qy); octx.lineTo(x, y); octx.stroke();
-      octx.strokeStyle = `rgba(${inkRgb.join(',')},${a})`;
+      octx.strokeStyle = `rgba(${end},${a})`;
       octx.strokeRect(x - cell * 0.5, y - cell * 0.5, cell, cell);
     });
     // the query patch: a ring that breathes, with ticks

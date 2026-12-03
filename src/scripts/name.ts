@@ -1,11 +1,11 @@
 // The name at the top, lettered in DINO attention maps.
 // Each letter is cut out of a live attention map (the portrait's or one of the gallery images'), in the
-// page's attention ramp (near-black -> cobalt -> violet -> crimson -> ember -> peach -> bone). On the way in, every letter walks its
+// page background's own colours (its cobalt, violet, teal and ember glows drift along the word). On the way in, every letter walks its
 // map from the first layer (diffuse) to the last (sharp), sweeping from the left; after that the letters
 // keep drifting between the last layer's heads, and now and then one passes to another image.
 // Nothing is drawn outside the letterforms.
 
-import { attentionRamp } from './palette';
+import { glowCentres, glowColour } from './palette';
 
 type MapData = { grid: number; layers: number; heads: number; cls: string; headsLast?: string };
 type Gallery = { grid: number; layers: number; heads: number; items: { label: string; cls: string; headsLast?: string }[] };
@@ -36,7 +36,8 @@ export async function startName(h1: HTMLElement) {
 
   const css = getComputedStyle(document.documentElement);
   const deep = hex(css.getPropertyValue('--accent-deep') || '#2747d6');
-  const ramp = attentionRamp();
+  const ink = hex(css.getPropertyValue('--ink') || '#ece8df'), paper = hex(css.getPropertyValue('--bg') || '#0f0f13');
+  const glowPx = new Float32Array(3);
   // the attention maps further down the page run background -> cobalt -> bone; phones letter the name in that ramp
   const phone = matchMedia('(max-width: 860px)');
   const pBg = hex(css.getPropertyValue('--bg') || '#0f0f13'), pAcc = hex(css.getPropertyValue('--accent') || '#7b93ff'), pInk = hex(css.getPropertyValue('--ink') || '#ece8df');
@@ -167,6 +168,8 @@ export async function startName(h1: HTMLElement) {
     for (const b of boxes) glyph(b, false);
     lctx.globalCompositeOperation = 'source-atop';   // paint only inside the letters, keep what is already there
     lctx.imageSmoothingEnabled = true; lctx.imageSmoothingQuality = 'high';
+    // the background's glows drift along the word; each patch of each map takes whichever glow is passing over it
+    const centres = glowCentres(reduced ? 0 : now / 1000, 0.55, 0.3), cw = cv.clientWidth || 1, chh = cv.clientHeight || 1;
     tiles.forEach((tile, i) => {
       const b = boxes[i];
       if (!b) return;
@@ -186,8 +189,15 @@ export async function startName(h1: HTMLElement) {
       if (xf < 1) mapAt(srcs[tile.prev], Math.max(0, t), phase, prevVals);
       for (let j = 0; j < P; j++) {
         const v = xf < 1 ? prevVals[j] + (cur[j] - prevVals[j]) * xf : cur[j];
-        const k = Math.round(clamp(v) * 255 * fade) * 4;
-        tile.img.data[j * 4] = ramp[k]; tile.img.data[j * 4 + 1] = ramp[k + 1]; tile.img.data[j * 4 + 2] = ramp[k + 2]; tile.img.data[j * 4 + 3] = 255;
+        const a = Math.pow(clamp(v), 0.8) * fade;
+        glowColour((b.cx - b.s / 2 + ((j % N) + 0.5) / N * b.s) / cw, (b.cy - b.s / 2 + (Math.floor(j / N) + 0.5) / N * b.s) / chh, centres, glowPx, 0, 0.05, 0.6);
+        // dark where the map is quiet, the passing glow where it is lit, a touch of bone only at its brightest
+        const lift = 1 + 0.75 * a, peak = 0.4 * clamp((a - 0.8) / 0.2);
+        for (let q = 0; q < 3; q++) {
+          const g = Math.min(255, glowPx[q] * lift), c = paper[q] + (g - paper[q]) * a;
+          tile.img.data[j * 4 + q] = c + (ink[q] - c) * peak;
+        }
+        tile.img.data[j * 4 + 3] = 255;
       }
       tile.x.putImageData(tile.img, 0, 0);
       // keep each map to its own letter, so a neighbour's square does not cut across it
