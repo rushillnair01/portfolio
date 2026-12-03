@@ -1,0 +1,181 @@
+---
+import HeroStage from './HeroStage.astro';
+import UieDemo from './UieDemo.astro';
+import TyreDemo from './TyreDemo.astro';
+import { profile } from '../data/profile';
+const { uie, tyre } = profile;
+const letters = [...profile.name].map((ch, i) => ({ ch: ch === ' ' ? ' ' : ch, i }));
+---
+<header class="top wrap">
+  <span></span>
+  <span class="loc">Bengaluru, IN</span>
+  <nav aria-label="Sections"><a href="#work">Work</a><a href="#experience">Experience</a><a href="#contact">Contact</a></nav>
+</header>
+
+<main id="main">
+  <p class="hello wrap">Hey there! I&rsquo;m</p>
+  <h1 id="name" class="name wrap" aria-label={profile.name}>
+    <span class="line" aria-hidden="true">{letters.map(({ ch, i }) => <span style={`--i:${i}`}>{ch}</span>)}</span>
+  </h1>
+
+  <section class="hero wrap" aria-label="Introduction">
+    <canvas class="intro-panels" aria-hidden="true"></canvas>
+    <div class="hero-stage"><HeroStage /></div>
+    <div class="hero-text">
+      <p class="tagline">{profile.tagline}</p>
+    </div>
+  </section>
+
+  <div class="ribbon" data-map-ribbon aria-hidden="true"></div>
+
+  <section id="work" class="wrap section" aria-labelledby="h-index">
+    <div class="sec-head"><h2 id="h-index"><canvas class="glyph" data-map="layer:4" aria-hidden="true"></canvas>Work</h2></div>
+
+    <article class="row open">
+      <h3>{uie.title}</h3><span>{uie.context}</span>
+      <div class="detail">
+        <div class="demo"><UieDemo /></div>
+        <p>{uie.summary}</p>
+      </div>
+    </article>
+    <article class="row open">
+      <h3>{tyre.title}</h3><span>{tyre.context}</span>
+      <div class="detail">
+        <div class="demo"><TyreDemo /></div>
+        <div>
+          <p>{tyre.summary}</p>
+          <ul class="stats">{tyre.outcomes.map((o) => <li><b>{o.v}</b> <span class="muted">{o.k}</span></li>)}</ul>
+        </div>
+      </div>
+    </article>
+    {profile.more.map((m) => (
+      <article class="row">
+        <h3>{m.title}</h3><span>{m.context}</span>
+        <p class="sub">{m.summary}</p>
+      </article>
+    ))}
+  </section>
+
+  <section id="experience" class="wrap section split" aria-labelledby="h-exp">
+    <h2 id="h-exp"><canvas class="glyph" data-map="layer:8" aria-hidden="true"></canvas>Experience</h2>
+    <dl class="exp">
+      {profile.experience.map((e) => (<div><dt>{e.when}</dt><dd class="where">{e.where}</dd><dd class="muted">{e.what}</dd></div>))}
+    </dl>
+  </section>
+</main>
+
+<div class="reader" data-map-scroll aria-hidden="true"><canvas></canvas></div>
+
+<footer id="contact" class="foot">
+  <canvas class="foot-map" data-map-bg="layer:12" aria-hidden="true"></canvas>
+  <div class="wrap foot-in">
+    <p class="touch"><canvas class="glyph sm" data-map="layer:12" aria-hidden="true"></canvas>Get in touch</p>
+    <a class="email" href={`mailto:${profile.email}`}>{profile.email}</a>
+    <p class="links">{profile.links.map((l) => <a href={l.href}>{l.label}</a>)}</p>
+    <p class="small"><span>© 2026 {profile.name}</span><span>Drummer on weekends</span></p>
+  </div>
+</footer>
+
+<script>
+  import { startMaps } from '../scripts/maps';
+  import { startName } from '../scripts/name';
+  startMaps();
+  const name = document.getElementById('name');
+  if (name) startName(name);
+</script>
+
+<style>
+  .top { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding-block: 18px; font-size: 14px; border-bottom: 1px solid var(--rule); }
+  nav { display: flex; gap: 22px; }
+  nav a { text-decoration: none; }
+  .muted { color: var(--muted); }
+
+  .hello { font-weight: 500; font-size: clamp(18px, 2vw, 28px); letter-spacing: -.01em; color: var(--ink-2); padding-top: clamp(14px, 2.4vw, 32px); margin-bottom: clamp(-4px, -.2vw, 0px); }
+  :global(.js) .hello { opacity: 0; transform: translateY(8px); }
+  :global(.hero-done) .hello { opacity: 1; transform: none; transition: opacity .8s ease, transform .8s ease; }
+  .name { position: relative; font-family: var(--display); font-weight: 800; font-stretch: 125%; font-size: clamp(46px, 11.6vw, 172px); line-height: .9; letter-spacing: -.045em; white-space: nowrap; }
+  /* DINO's maps of the name, laid over the letters (scripts/name.ts) */
+  .name :global(.name-map) { position: absolute; left: 0; pointer-events: none; }
+  /* the page's letters hand over to DINO's as the sweep passes them (they stay for selection and screen readers) */
+  .name:global(.dino-on.dino-mask) .line span { color: transparent; transition: transform .9s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 45ms), color .35s ease var(--fade, 1s); }
+  .name:global(.dino-on):not(:global(.dino-mask)) .line span { color: color-mix(in srgb, var(--accent-deep) 55%, var(--bg)); transition: transform .9s cubic-bezier(.2,.8,.2,1) calc(var(--i) * 45ms), color 1.4s ease calc(.6s + var(--i) * 90ms); }
+  .line { display: inline-block; overflow: hidden; padding-bottom: .06em; vertical-align: bottom; }
+  .line span { display: inline-block; }
+  /* letters set in from below, one after another, once the portrait has printed */
+  :global(.js) .line span { transform: translateY(105%); }
+  :global(.hero-done) .line span { transform: none; transition: transform .9s cubic-bezier(.2,.8,.2,1); transition-delay: calc(var(--i) * 45ms); }
+  :global(.js) .hero-text { opacity: 0; transform: translateY(12px); }
+  :global(.hero-done) .hero-text { opacity: 1; transform: none; transition: opacity .8s ease .6s, transform .8s ease .6s; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: clamp(20px, 3vw, 40px); padding-block: clamp(12px, 2vw, 24px) clamp(48px, 7vw, 96px); border-bottom: 1px solid var(--rule); }
+  .hero-stage { width: 100%; max-width: 460px; margin-left: calc(-1 * clamp(0px, 2.4vw, 36px)); }
+  /* intro: the portrait takes the stage, centred and large, with the panels around it; name and text wait */
+  .hero { position: relative; }
+  .hero-stage { view-transition-name: hero-stage; }
+  .intro-panels { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+  :global(.hero-intro) .intro-panels { opacity: 1; }
+  :global(.hero-intro) .hello, :global(.hero-intro) .name, :global(.hero-intro) .hero-text { display: none; }
+  :global(.hero-intro) .hero { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; min-height: calc(100svh - 58px); padding-top: 40px; }
+  :global(.hero-intro) .hero-stage { max-width: min(700px, calc(100svh - 190px)); margin-left: 0; }
+  /* on phones the intro portrait runs past the edges, so the photo itself fills the width */
+  @media (max-width: 860px) {
+    :global(.hero-intro) .hero { overflow: hidden; padding-top: 0; }
+    :global(.hero-intro) .hero-stage { width: 128vw; max-width: none; justify-self: center; }
+  }
+  .hero-text { display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding-block: clamp(24px, 4vw, 56px); }
+  .tagline { font-weight: 500; font-size: clamp(20px, 2vw, 29px); line-height: 1.25; letter-spacing: -.015em; max-width: 34ch; }
+  .facts { display: flex; flex-wrap: wrap; gap: 14px 40px; font-size: 15px; }
+  .facts p { max-width: 32ch; }
+
+  .section { padding-block: clamp(40px, 6vw, 80px); }
+  .sec-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  h2 { font-weight: 700; font-stretch: 110%; font-size: clamp(28px, 3vw, 44px); letter-spacing: -.03em; }
+  .row { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 5fr) minmax(0, 2fr); gap: 6px 24px; padding: 18px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .row.head { font-size: 13px; color: var(--muted); padding: 10px 0; }
+  .row h3 { font-weight: 700; font-stretch: 112%; font-size: clamp(22px, 2.2vw, 32px); letter-spacing: -.02em; line-height: 1.1; }
+  .row.open h3 { color: var(--accent); }
+  .row .sub { grid-column: 1 / -1; color: var(--muted); max-width: 70ch; font-size: 15px; }
+  .detail { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 20px 32px; align-items: start; padding-top: 16px; }
+  .detail p { max-width: 40ch; }
+  .stats { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+  .stats b { font-weight: 700; }
+
+  .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 8fr); gap: 20px 40px; border-top: 1px solid var(--rule); }
+  .exp { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }
+  .exp dt { font-size: 13px; color: var(--muted); }
+  .exp .where { font-weight: 600; margin-top: 4px; }
+
+  .foot { background: var(--accent-deep); color: var(--ink); position: relative; overflow: hidden; }
+  .foot-in { padding-block: clamp(40px, 6vw, 80px) 28px; display: flex; flex-direction: column; gap: 24px; }
+  .foot a { color: var(--ink); }
+  .foot a:hover { color: var(--ink); text-decoration-color: currentColor; }
+  .email { font-weight: 700; font-stretch: 115%; font-size: clamp(28px, 5.6vw, 84px); line-height: 1; letter-spacing: -.04em; text-decoration: none; overflow-wrap: anywhere; }
+  @media (max-width: 600px) { .email { font-stretch: 100%; font-size: clamp(19px, 6.4vw, 30px); letter-spacing: -.02em; } }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 15px; }
+  .links a { padding-block: 10px; }
+  .small { display: flex; justify-content: space-between; font-size: 13px; margin-top: 28px; }
+
+  /* attention maps as page furniture */
+  h2 { display: flex; align-items: center; gap: .45em; }
+  .glyph { width: 1.05em; height: 1.05em; border-radius: 3px; flex: none; }
+  .glyph.sm { width: 1.3em; height: 1.3em; vertical-align: -0.3em; margin-right: .5em; }
+  .touch { display: flex; align-items: center; }
+  .ribbon { overflow: hidden; padding-block: clamp(20px, 3vw, 36px); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+  .ribbon :global(.track) { display: flex; gap: 10px; width: max-content; will-change: transform; }
+  .ribbon :global(canvas) { width: clamp(64px, 7vw, 104px); height: clamp(64px, 7vw, 104px); border-radius: 4px; display: block; }
+  .reader { position: fixed; right: 20px; bottom: 20px; width: 64px; height: 64px; z-index: 5; opacity: 0; transform: translateY(8px); transition: opacity .5s ease, transform .5s ease, translate .35s ease; pointer-events: none; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--rule); }
+  .reader:global(.on) { opacity: 1; transform: none; }
+  .reader canvas { width: 100%; height: 100%; display: block; }
+  .foot-map { position: absolute; right: -6%; top: -30%; width: min(70vw, 760px); height: auto; aspect-ratio: 1; opacity: .5; mix-blend-mode: screen; filter: blur(2px); pointer-events: none; }
+  .foot-in { position: relative; }
+
+  @media (max-width: 860px) {
+    .reader { display: none; }
+    .hero, .detail, .split, .exp { grid-template-columns: minmax(0, 1fr); }
+    .hero-stage { margin: 0; }
+    .row { grid-template-columns: minmax(0, 1fr) auto; }
+    .row > span:nth-of-type(1) { grid-row: 2; grid-column: 1 / -1; color: var(--muted); font-size: 15px; }
+    .row.head { display: none; }
+    .loc { display: none; }
+  }
+</style>

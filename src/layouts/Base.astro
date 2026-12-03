@@ -1,0 +1,41 @@
+---
+import '../styles/global.css';
+import { profile } from '../data/profile';
+import { THEME } from '../theme';
+
+interface Props { title?: string; description?: string }
+const { title = profile.name, description = profile.tagline } = Astro.props;
+const themeColor = '#0f0f13';
+---
+<!doctype html>
+<html lang="en" data-theme={THEME}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content={themeColor} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./model/data.json" as="fetch" crossorigin="anonymous" />
+    <link rel="preload" href="./model/portrait.webp" as="image" />
+    <script is:inline>
+      document.documentElement.classList.add('js');
+      // the hero plays its intro full stage first (scripts/hero); not when motion is reduced
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('hero-intro');
+      // never leave the name hidden if the hero script fails to run
+      setTimeout(function () { document.documentElement.classList.remove('hero-intro'); document.documentElement.classList.add('hero-done'); }, 14000);
+    </script>
+  </head>
+  <body>
+    <div class="bg-layers" aria-hidden="true"><span class="l1"></span><span class="l2"></span><span class="l3"></span><span class="l4"></span><span class="glow"></span></div>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot />
+    <script>
+      import { startBgPulse } from '../scripts/bg-pulse';
+      startBgPulse();
+    </script>
+  </body>
+</html>

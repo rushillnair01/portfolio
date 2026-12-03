@@ -1,0 +1,80 @@
+---
+import { profile } from '../data/profile';
+const p = profile.uie;
+const scenes = p.scenes.map((s) => ({ raw: s.raw, enh: s.enhanced }));
+---
+<div class="uie" data-uie data-scenes={JSON.stringify(scenes)}>
+  <div class="uie-frame">
+    <canvas role="img" aria-label="Underwater photos restored tile by tile by the enhancement model, with a handle to compare before and after"></canvas>
+    <div class="uie-handle" data-handle aria-hidden="true"><span></span></div>
+    <span class="uie-tag before">Before</span>
+    <span class="uie-tag after">After</span>
+  </div>
+  <label class="uie-range">
+    <span class="sr">Compare before and after</span>
+    <input type="range" min="0" max="100" value="50" />
+  </label>
+  <div class="uie-foot">
+    <p class="hint"><span class="hint-fine">{p.hint}</span><span class="hint-touch">{p.hintTouch}</span></p>
+    <div class="thumbs" role="group" aria-label="Scenes">
+      {p.scenes.map((s, i) => (
+        <button type="button" data-scene={i} aria-label={`Scene ${i + 1}`} aria-pressed={i === 0 ? 'true' : 'false'}>
+          <img src={s.enhanced} alt="" loading="lazy" decoding="async" />
+        </button>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { startUIE } from '../scripts/uie';
+  const el = document.querySelector<HTMLElement>('[data-uie]');
+  if (el) startUIE(el).catch((e) => console.warn(e));
+</script>
+
+<style>
+  .uie-frame { position: relative; aspect-ratio: 16 / 10; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: ew-resize; }
+  :global(.uie-fallback) { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: cover; border-radius: 4px; }
+  .uie-handle {
+    position: absolute; top: 4%; bottom: 4%; width: 0; left: 50%;
+    opacity: 0; transition: opacity 0.5s ease; pointer-events: none;
+  }
+  .uie-handle::before { content: ''; position: absolute; inset: 0 auto 0 -1px; width: 2px; background: #fff; box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .uie-handle span {
+    position: absolute; top: 50%; left: 0; width: 34px; height: 34px; translate: -50% -50%;
+    border-radius: 50%; background: #fff; box-shadow: 0 0 0 6px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .uie-handle span::before, .uie-handle span::after {
+    content: ''; position: absolute; top: 50%; width: 0; height: 0; translate: 0 -50%;
+    border-block: 5px solid transparent;
+  }
+  .uie-handle span::before { left: 8px; border-right: 6px solid #111; }
+  .uie-handle span::after { right: 8px; border-left: 6px solid #111; }
+  .uie-tag {
+    position: absolute; top: 7%; font-size: var(--step--1); font-weight: 500; color: var(--ink);
+    padding: 0.2rem 0.6rem; border-radius: 999px; background: color-mix(in srgb, #000 55%, transparent); color: #fff; backdrop-filter: blur(6px);
+    opacity: 0; transition: opacity 0.5s ease;
+  }
+  .before { left: 6%; }
+  .after { right: 6%; }
+  :global(.is-open) .uie-handle, :global(.is-open) .uie-tag { opacity: 1; }
+  .uie-range { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .uie-range:focus-within { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: block; margin-top: 0.5rem; }
+  .uie-range input { width: 100%; accent-color: var(--accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  .uie-foot { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 0.5rem; padding-inline: 4%; }
+  .hint { font-size: var(--step--1); color: var(--muted); }
+  .hint-touch { display: none; }
+  @media (hover: none) { .hint-fine { display: none; } .hint-touch { display: inline; } }
+  .thumbs { display: flex; gap: 0.5rem; }
+  .thumbs button {
+    width: 56px; height: 44px; padding: 0; border: 0; border-radius: 6px; overflow: hidden; cursor: pointer;
+    background: var(--surface); opacity: 0.45; outline: 1px solid transparent; outline-offset: 2px;
+    transition: opacity 0.25s ease, outline-color 0.25s ease;
+  }
+  .thumbs button:hover { opacity: 0.8; }
+  .thumbs button[aria-pressed='true'] { opacity: 1; outline-color: var(--accent); }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; }
+</style>

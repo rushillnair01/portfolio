@@ -1,0 +1,56 @@
+@import '@fontsource-variable/archivo/wdth.css';
+
+/* Index, after dark: near-black, bone type, cobalt */
+:root {
+  --bg: #0f0f13; --ink: #ece8df; --ink-2: #cfcac0; --muted: #8f8a81; --rule: #2b2a2f; --surface: #17171c;
+  --accent: #7b93ff; --accent-deep: #2747d6; --on-accent: #0f0f13;
+  --display: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif; --body: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --fc-ground: #15151a; --fc-body: #1c1c22; --fc-glass: #111116; --fc-line: rgba(236,232,223,.55); --fc-panel: rgba(15,15,19,.92);
+  color-scheme: dark;
+}
+
+:root { --gutter: clamp(18px, 4vw, 56px); --max: 1360px; --step--1: 0.875rem; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--body); font-size: 1.0625rem; line-height: 1.6;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.25em; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); transition: color .2s, text-decoration-color .2s; }
+a:hover { color: var(--accent); text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+img { max-width: 100%; display: block; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+::selection { background: var(--accent); color: var(--on-accent); }
+.wrap { width: 100%; max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); }
+.skip { position: absolute; left: -999px; top: 0; }
+.skip:focus { left: var(--gutter); top: .75rem; background: var(--ink); color: var(--bg); padding: .5rem .75rem; z-index: 10; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+
+/* Soft colour fields drifting behind the paper, plus a fine grain so it reads as print, not screen */
+.bg-layers { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bg-layers span { position: absolute; border-radius: 50%; will-change: transform; filter: blur(10px); }
+.bg-layers .l1 { width: 62vmax; height: 62vmax; left: -18vmax; top: -22vmax; background: radial-gradient(closest-side, rgba(39, 71, 214, .42), rgba(39, 71, 214, 0)); animation: drift1 34s ease-in-out infinite alternate; }
+.bg-layers .l2 { width: 58vmax; height: 58vmax; right: -20vmax; top: 8vh; background: radial-gradient(closest-side, rgba(122, 63, 176, .34), rgba(122, 63, 176, 0)); animation: drift2 41s ease-in-out infinite alternate; }
+.bg-layers .l3 { width: 48vmax; height: 48vmax; left: 22vw; bottom: -26vmax; background: radial-gradient(closest-side, rgba(217, 119, 74, .2), rgba(217, 119, 74, 0)); animation: drift3 47s ease-in-out infinite alternate; }
+.bg-layers .l4 { width: 40vmax; height: 40vmax; left: 46vw; top: -14vmax; background: radial-gradient(closest-side, rgba(31, 143, 134, .24), rgba(31, 143, 134, 0)); animation: drift4 53s ease-in-out infinite alternate; }
+.bg-layers::after {
+  content: ''; position: absolute; inset: -50%; opacity: .07; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@keyframes drift1 { to { transform: translate(16vmax, 12vmax) scale(1.15); } }
+@keyframes drift2 { to { transform: translate(-14vmax, 20vmax) scale(.9); } }
+@keyframes drift3 { to { transform: translate(-18vmax, -10vmax) scale(1.2); } }
+@keyframes drift4 { to { transform: translate(-10vmax, 16vmax) scale(1.1); } }
+/* the cursor wakes the fields: they breathe and lean toward it, and a glow in the same colours follows it */
+.bg-layers .glow { width: 36vmax; height: 36vmax; left: -18vmax; top: -18vmax; opacity: 0; background: radial-gradient(closest-side, rgba(39, 71, 214, .34), rgba(122, 63, 176, .16) 55%, rgba(122, 63, 176, 0)); }
+@media (prefers-reduced-motion: reduce) { .bg-layers span { animation: none; } .bg-layers .glow { display: none; } }
+
+/* the hero stage morphing from its intro size into its column (View Transitions, where supported) */
+::view-transition-group(hero-stage) { animation-duration: .95s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; }
