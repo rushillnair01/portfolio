@@ -38,14 +38,8 @@ export async function startName(h1: HTMLElement) {
   const deep = hex(css.getPropertyValue('--accent-deep') || '#2747d6');
   const ink = hex(css.getPropertyValue('--ink') || '#ece8df'), paper = hex(css.getPropertyValue('--bg') || '#0f0f13');
   const glowPx = new Float32Array(3);
-  // the attention maps further down the page run background -> cobalt -> bone; phones letter the name in that ramp
+  // phones letter the name in one breathing gradient of the same background glows, rather than the maps
   const phone = matchMedia('(max-width: 860px)');
-  const pBg = hex(css.getPropertyValue('--bg') || '#0f0f13'), pAcc = hex(css.getPropertyValue('--accent') || '#7b93ff'), pInk = hex(css.getPropertyValue('--ink') || '#ece8df');
-  const mapColour = (v: number) => {
-    const t = Math.pow(clamp(v), 1.15);
-    const c = t < 0.6 ? pBg.map((b, i) => b + (pAcc[i] - b) * (t / 0.6)) : pAcc.map((a, i) => a + (pInk[i] - a) * ((t - 0.6) / 0.4));
-    return `rgb(${c.map(Math.round).join(',')})`;
-  };
 
   // one small canvas per letter, one pixel per patch
   const glyphSpans = spans.filter((sp) => sp.textContent!.trim());
@@ -150,17 +144,22 @@ export async function startName(h1: HTMLElement) {
       lctx.restore();
     };
     if (phone.matches) {
-      // on phones: one slow, breathing gradient in the colours of the maps below, cut out of the letters
+      // on phones: one breathing gradient of the background's glows drifting along the word, cut out of the letters
       boxes.forEach((b) => { lctx.globalAlpha = smooth((T - b.col * SWEEP) / 0.5); glyph(b, false); });
       lctx.globalAlpha = 1;
       lctx.globalCompositeOperation = 'source-atop';
       const cw = cv.clientWidth, ch = cv.clientHeight;
-      const time = reduced ? 0 : now / 1000, amp = 0.78 + 0.22 * Math.sin(time * 1.7);
+      const time = reduced ? 0 : now / 1000, amp = 0.88 + 0.12 * Math.sin(time * 1.7);
+      const centres = glowCentres(time * 1.6, 0.55, 0.3);
       const g = lctx.createLinearGradient(0, ch * 0.1, cw, ch * 0.9);
       for (let s = 0; s <= 12; s++) {
         const x = s / 12;
         const wave = 0.5 + 0.5 * Math.sin(2 * Math.PI * (x * 1.15 - time * 0.11));
-        g.addColorStop(x, mapColour(0.36 + 0.64 * wave * amp));
+        glowColour(x, 0.5, centres, glowPx, 0, 0.025, 0.6);
+        // brighter where a slow wave passes, and the whole word breathes; a touch of bone at the crest
+        const a = (0.78 + 0.22 * wave) * amp, lift = 1.05 + 0.6 * a, peak = 0.2 * clamp((wave * amp - 0.82) / 0.18);
+        const c = [0, 1, 2].map((q) => { const v = paper[q] + (Math.min(255, glowPx[q] * lift) - paper[q]) * a; return Math.round(v + (ink[q] - v) * peak); });
+        g.addColorStop(x, `rgb(${c.join(',')})`);
       }
       lctx.fillStyle = g;
       lctx.fillRect(0, 0, cw, ch);
